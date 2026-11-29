@@ -12245,7 +12245,8 @@ try:
     }
     _v336_status = v336_decision(_v336_axis,_v336_main_car,_v336_single,_v336_flow_winners)
     _v336_title = f"{track}{race_no}R" if not str(race_no).endswith("R") else f"{track}{race_no}"
-    _v336_public = [_v336_title,"",f"想定隊列　{home_line_text}",""]
+    _v336_title_status = ("推奨" if "：推奨◎" in _v336_status else "ケン" if _v336_status.endswith("：ケン") else "判定保留")
+    _v336_public = [f"{_v336_title}：{_v336_title_status}","",f"想定隊列　{home_line_text}",""]
     if not _v336_single:
         _v336_public.append("【想定着順予想】")
         for _v336_style in ("順流","渦","逆流"):
