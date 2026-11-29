@@ -12181,10 +12181,8 @@ def v336_softmax(scores):
 def v336_decision(axis, main_car, single=False, flow_winners=None):
     if single:
         return "判定保留（単騎戦の推奨条件未確定）"
-    if axis is None or main_car is None or not flow_winners:
+    if axis is None or not flow_winners:
         return "判定保留（候補未確定）"
-    if axis == main_car:
-        return "主流れ一致：ケン"
     matches = [style for style in ("順流", "渦", "逆流") if flow_winners.get(style) == axis]
     if not matches:
         return "一致なし：ケン"
