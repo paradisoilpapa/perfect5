@@ -12178,12 +12178,18 @@ def v336_softmax(scores):
     total = sum(e.values())
     return {c:v/total for c,v in e.items()}
 
-def v336_decision(axis, main_car, single=False):
+def v336_decision(axis, main_car, single=False, flow_winners=None):
     if single:
         return "判定保留（単騎戦の推奨条件未確定）"
-    if axis is None or main_car is None:
+    if axis is None or main_car is None or not flow_winners:
         return "判定保留（候補未確定）"
-    return "ケン" if axis == main_car else "推奨"
+    if axis == main_car:
+        return "主流れ一致：ケン"
+    matches = [style for style in ("順流", "渦", "逆流") if flow_winners.get(style) == axis]
+    if not matches:
+        return "一致なし：ケン"
+    return "・".join(matches) + f"一致：推奨◎ {axis}"
+
 
 def v336_model(cars, single, win_rates, ko, car_factor, tactics, venue, queue):
     # 全項目をレース内標準化。係数1は暫定の等重みであり学習済みではない。
@@ -12233,28 +12239,32 @@ try:
     _v336_main = str(globals().get("RECOMMENDED_STYLE", ""))
     _v336_seq = _v336_flows.get(_v336_main,[]) or []
     _v336_main_car = int(_v336_seq[0]) if _v336_seq and int(_v336_seq[0]) in _v336_cars else None
-    _v336_status = v336_decision(_v336_axis,_v336_main_car,_v336_single)
+    _v336_flow_winners = {
+        style: int(seq[0]) for style in ("順流", "渦", "逆流")
+        if (seq := _v336_flows.get(style, [])) and int(seq[0]) in _v336_cars
+    }
+    _v336_status = v336_decision(_v336_axis,_v336_main_car,_v336_single,_v336_flow_winners)
     _v336_title = f"{track}{race_no}R" if not str(race_no).endswith("R") else f"{track}{race_no}"
     _v336_public = [_v336_title,"",f"想定隊列　{home_line_text}",""]
     if not _v336_single:
         _v336_public.append("【想定着順予想】")
         for _v336_style in ("順流","渦","逆流"):
             _v336_public.append(f"{_v336_style}{float(_v336_ratios.get(_v336_style,0))*100:.0f}%　"+"→".join(map(str,_v336_flows.get(_v336_style,[]))))
-        _v336_public.extend([f"主流れ　{_v336_main}／1着候補 {_v336_main_car if _v336_main_car is not None else '未確定'}",""])
+
     else:
         _v336_public.extend(["【単騎戦・位置取り評価】","想定周回位置（S・車番等による既存隊列からの近似）　"+"→".join(map(str,_v336_queue)),""])
-    _v336_public.append("【ヴェロビ1着評価】（暫定・未校正）")
+    _v336_public.extend([
+        "", f"多項ロジット評価1位　{_v336_axis if _v336_axis is not None else '未確定'}",
+        "", _v336_status, "", "【参考】多項ロジット想定1着率"
+    ])
     for _v336_c in _v336_rank:
-        _v336_public.append(f"{'◎' if _v336_c==_v336_axis else '　'}　{_v336_c}　想定1着率 {_v336_probs[_v336_c]*100:.1f}%")
-    _v336_public.extend(["",f"判定　{_v336_status}"])
-    if _v336_status=="推奨":
-        _v336_public.extend(["仮想検証車券（2車単・1着固定）", "／".join(f"{_v336_axis}-{c}" for c in _v336_cars if c!=_v336_axis),f"計{len(_v336_cars)-1}点"])
-    _v336_public.append("※モデル係数は暫定等重み。実測による確率校正・成績検証は未実施。")
+        _v336_public.append(f"{_v336_c}　{_v336_probs[_v336_c]*100:.1f}%")
     compact_note_text="\n".join(_v336_public)
     globals()["V336_WIN_RESULT"]={"axis":_v336_axis,"probabilities":_v336_probs,"scores":_v336_scores,"decision":_v336_status,"main_flow":_v336_main}
     st.markdown("### note用（簡易コピーエリア）")
     st.text_area("ここを選択してコピー",compact_note_text,height=460)
     st.markdown("### 🔍 詳細出力（バグチェック用）")
+    st.caption("モデル係数は暫定等重み。実測による確率校正・成績検証は未実施。")
     st.dataframe(pd.DataFrame([{"車番":c,"1着スコア":_v336_scores[c],"想定1着率":_v336_probs[c],**{k:v[c] for k,v in _v336_features.items()}} for c in _v336_rank]))
     st.text_area("詳細を選択してコピー",compact_note_text+"\n\n"+note_text,height=720)
 except Exception as _v336_error:
