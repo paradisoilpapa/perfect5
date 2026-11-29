@@ -12180,7 +12180,9 @@ def v336_softmax(scores):
 
 def v336_decision(axis, main_car, single=False, flow_winners=None):
     if single:
-        return "判定保留（単騎戦の推奨条件未確定）"
+        if axis is None:
+            return "1着評価同率：ケン"
+        return f"単騎戦1着評価：推奨◎ {axis}"
     if axis is None or not flow_winners:
         return "判定保留（候補未確定）"
     matches = [style for style in ("順流", "渦", "逆流") if flow_winners.get(style) == axis]
@@ -12252,9 +12254,19 @@ try:
 
     else:
         _v336_public.extend(["【単騎戦・位置取り評価】","想定周回位置（S・車番等による既存隊列からの近似）　"+"→".join(map(str,_v336_queue)),""])
+        # 旧単騎100%予想と同じく、確定済み順流側の着順を優先する。
+        _v336_single_orders = {
+            style: _v281_unique_sequence(_v336_flows.get(style, []))
+            for style in ("順流", "逆流", "渦")
+        }
+        _v336_single_valid = [style for style, seq in _v336_single_orders.items() if len(seq) == len(_v336_cars) and set(seq) == set(_v336_cars)]
+        _v336_single_style = ("順流" if "順流" in _v336_single_valid else
+            max(_v336_single_valid, key=lambda style: float(_v336_ratios.get(style, 0.0))) if _v336_single_valid else None)
+        _v336_public.extend(["【想定着順予想】", "単騎100%　" + "→".join(map(str, _v336_single_orders[_v336_single_style])) if _v336_single_style else "単騎戦データ不足（算出不可）"])
+    _v336_display_status = (f"◎　{_v336_axis}" if _v336_single and _v336_axis is not None else _v336_status)
     _v336_public.extend([
         "", f"多項ロジット評価1位　{_v336_axis if _v336_axis is not None else '未確定'}",
-        "", _v336_status, "", "【参考】多項ロジット想定1着率"
+        "", _v336_display_status, "", "【参考】多項ロジット想定1着率"
     ])
     for _v336_c in _v336_rank:
         _v336_public.append(f"{_v336_c}　{_v336_probs[_v336_c]*100:.1f}%")
