@@ -12178,10 +12178,12 @@ def v336_softmax(scores):
     total = sum(e.values())
     return {c:v/total for c,v in e.items()}
 
-def v336_decision(axis, main_car, single=False, flow_winners=None):
+def v336_decision(axis, main_car, single=False, flow_winners=None, require_single_match=False):
     if single:
         if axis is None:
             return "1着評価同率：ケン"
+        if require_single_match and (main_car is None or main_car != axis):
+            return "単騎戦1着評価不一致：ケン"
         return f"単騎戦1着評価：推奨◎ {axis}"
     if axis is None or not flow_winners:
         return "判定保留（候補未確定）"
@@ -12243,7 +12245,27 @@ try:
         style: int(seq[0]) for style in ("順流", "渦", "逆流")
         if (seq := _v336_flows.get(style, [])) and int(seq[0]) in _v336_cars
     }
-    _v336_status = v336_decision(_v336_axis,_v336_main_car,_v336_single,_v336_flow_winners)
+    if _v336_single:
+        # 旧単騎100%予想と同じく、確定済み順流側の着順を優先する。
+        _v336_single_orders = {
+            style: _v281_unique_sequence(_v336_flows.get(style, []))
+            for style in ("順流", "逆流", "渦")
+        }
+        _v336_single_valid = [style for style, seq in _v336_single_orders.items() if len(seq) == len(_v336_cars) and set(seq) == set(_v336_cars)]
+        _v336_single_style = ("順流" if "順流" in _v336_single_valid else
+            max(_v336_single_valid, key=lambda style: float(_v336_ratios.get(style, 0.0))) if _v336_single_valid else None)
+    _v336_require_single_match = str(race_class).strip() == "ガールズ"
+    _v336_single_main_car = (
+        _v336_single_orders[_v336_single_style][0]
+        if _v336_single and _v336_single_style else None
+    )
+    _v336_status = v336_decision(
+        _v336_axis,
+        _v336_single_main_car if _v336_require_single_match else _v336_main_car,
+        _v336_single,
+        _v336_flow_winners,
+        require_single_match=_v336_require_single_match,
+    )
     _v336_title = f"{track}{race_no}R" if not str(race_no).endswith("R") else f"{track}{race_no}"
     _v336_title_status = ("推奨" if "：推奨◎" in _v336_status else "ケン" if _v336_status.endswith("：ケン") else "判定保留")
     _v336_public = [f"{_v336_title}：{_v336_title_status}","",f"想定隊列　{home_line_text}",""]
@@ -12254,14 +12276,6 @@ try:
 
     else:
         _v336_public.extend(["【単騎戦・位置取り評価】","想定周回位置（S・車番等による既存隊列からの近似）　"+"→".join(map(str,_v336_queue)),""])
-        # 旧単騎100%予想と同じく、確定済み順流側の着順を優先する。
-        _v336_single_orders = {
-            style: _v281_unique_sequence(_v336_flows.get(style, []))
-            for style in ("順流", "逆流", "渦")
-        }
-        _v336_single_valid = [style for style, seq in _v336_single_orders.items() if len(seq) == len(_v336_cars) and set(seq) == set(_v336_cars)]
-        _v336_single_style = ("順流" if "順流" in _v336_single_valid else
-            max(_v336_single_valid, key=lambda style: float(_v336_ratios.get(style, 0.0))) if _v336_single_valid else None)
         _v336_public.extend(["【想定着順予想】", "単騎100%　" + "→".join(map(str, _v336_single_orders[_v336_single_style])) if _v336_single_style else "単騎戦データ不足（算出不可）"])
     _v336_display_status = (f"◎　{_v336_axis}" if _v336_single and _v336_axis is not None else _v336_status)
     _v336_public.extend([
