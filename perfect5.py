@@ -12254,7 +12254,7 @@ try:
         _v336_single_valid = [style for style, seq in _v336_single_orders.items() if len(seq) == len(_v336_cars) and set(seq) == set(_v336_cars)]
         _v336_single_style = ("順流" if "順流" in _v336_single_valid else
             max(_v336_single_valid, key=lambda style: float(_v336_ratios.get(style, 0.0))) if _v336_single_valid else None)
-    _v336_require_single_match = str(race_class).strip() == "ガールズ"
+    _v336_require_single_match = _v336_single
     _v336_single_main_car = (
         _v336_single_orders[_v336_single_style][0]
         if _v336_single and _v336_single_style else None
